@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>우리들의 얼굴 방명록</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: linear-gradient(135deg, #1b2838 0%, #2c3e50 50%, #3a506b 100%);
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #fff;
+      position: relative;
+    }
+
+    /* 눈 내리는 배경 캔버스 */
+    #snowCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* 상단 타이틀 */
+    .header {
+      position: fixed;
+      top: 24px;
+      left: 32px;
+      z-index: 10;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.4);
+    }
+    .header h1 { font-size: 2rem; font-weight: 800; }
+    .header p { font-size: 1rem; opacity: 0.85; margin-top: 4px; }
+
+    /* 얼굴들이 모이는 보드 */
+    #board {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      padding: 110px 260px 40px 40px;
+      display: flex;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      gap: 20px;
+      overflow-y: auto;
+    }
+
+    /* 개별 얼굴 카드 */
+    .face-card {
+      width: 140px;
+      background: rgba(255, 255, 255, 0.95);
+      color: #222;
+      border-radius: 16px;
+      padding: 10px;
+      text-align: center;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+      transition: transform 0.3s ease;
+      animation: popIn 0.5s ease-out;
+    }
+    .face-card:hover { transform: scale(1.08) rotate(2deg); }
+    .face-card img {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: contain;
+      background: #fff;
+      border-radius: 10px;
+      border: 1px solid #eee;
+    }
+    .face-card .name {
+      font-weight: 700;
+      font-size: 0.95rem;
+      margin-top: 6px;
+    }
+    .face-card .msg {
+      font-size: 0.78rem;
+      color: #555;
+      margin-top: 2px;
+      word-break: keep-all;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.3); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* 오른쪽 고정 QR 코드 영역 */
+    .qr-panel {
+      position: fixed;
+      right: 28px;
+      bottom: 28px;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.95);
+      color: #1b2838;
+      padding: 16px;
+      border-radius: 20px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+      width: 200px;
+    }
+    .qr-panel h3 { font-size: 1rem; margin-bottom: 10px; font-weight: 800; }
+    #qrcode {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+    .qr-panel p { font-size: 0.8rem; color: #555; line-height: 1.4; }
+
+    /* 새 그림 도착 시 중앙 팝업 오버레이 */
+    #popupOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    #popupOverlay.show {
+      display: flex;
+      animation: fadeIn 0.25s ease;
+    }
+    .popup-card {
+      background: #fff;
+      color: #222;
+      padding: 28px 32px;
+      border-radius: 28px;
+      text-align: center;
+      width: 380px;
+      max-width: 90vw;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+      animation: zoomBounce 0.45s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+    }
+    .popup-badge {
+      display: inline-block;
+      background: #ff6b6b;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .popup-card img {
+      width: 260px;
+      height: 260px;
+      object-fit: contain;
+      border: 2px solid #f0f0f0;
+      border-radius: 18px;
+      background: #fff;
+    }
+    .popup-card .popup-name {
+      font-size: 1.5rem;
+      font-weight: 800;
+      margin-top: 14px;
+    }
+    .popup-card .popup-msg {
+      font-size: 1.1rem;
+      color: #555;
+      margin-top: 6px;
+    }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes zoomBounce {
+      0% { transform: scale(0.4); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="snowCanvas"></canvas>
+
+  <div class="header">
+    <h1>우리들의 얼굴 방명록</h1>
+    <p>QR 코드를 스캔해 내 얼굴과 한마디를 보내주세요!</p>
+  </div>
+
+  <div id="board"></div>
+
+  <div class="qr-panel">
+    <h3>참여하기</h3>
+    <div id="qrcode"></div>
+    <p>스마트폰 카메라로<br>스캔해 주세요</p>
+  </div>
+
+  <div id="popupOverlay">
+    <div class="popup-card">
+      <div class="popup-badge" id="popupTitle">새 얼굴이 도착했어요!</div>
+      <img id="popupImg" src="" alt="새 얼굴" />
+      <div class="popup-name" id="popupName"></div>
+      <div class="popup-msg" id="popupMsg"></div>
+    </div>
+  </div>
+
+  <!-- Firebase SDK (Module) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // ★ 여기에 본인의 Firebase 설정값을 붙여넣으세요 ★
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const board = document.getElementById("board");
+    const popupOverlay = document.getElementById("popupOverlay");
+    const popupTitle = document.getElementById("popupTitle");
+    const popupImg = document.getElementById("popupImg");
+    const popupName = document.getElementById("popupName");
+    const popupMsg = document.getElementById("popupMsg");
+
+    let isInitialLoad = true;
+    const popupQueue = [];
+    let isShowingPopup = false;
+
+    function addCardToBoard(data) {
+      const card = document.createElement("div");
+      card.className = "face-card";
+      card.innerHTML = `
+        <img src="${data.image}" alt="${escapeHtml(data.name)}" />
+        <div class="name">${escapeHtml(data.name)}</div>
+        <div class="msg">${escapeHtml(data.message || "")}</div>
+      `;
+      board.prepend(card);
+    }
+
+    function enqueuePopup(data) {
+      popupQueue.push(data);
+      if (!isShowingPopup) showNextPopup();
+    }
+
+    function showNextPopup() {
+      if (popupQueue.length === 0) {
+        isShowingPopup = false;
+        return;
+      }
+      isShowingPopup = true;
+      const data = popupQueue.shift();
+
+      popupTitle.textContent = `${data.name}님이 얼굴을 그렸어요!`;
+      popupImg.src = data.image;
+      popupName.textContent = data.name;
+      popupMsg.textContent = data.message || "";
+      popupOverlay.classList.add("show");
+
+      setTimeout(() => {
+        popupOverlay.classList.remove("show");
+        addCardToBoard(data);
+        setTimeout(showNextPopup, 300);
+      }, 3200); // 3.2초 동안 중앙 팝업 유지
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[s]));
+    }
+
+    const q = query(collection(db, "faces"), orderBy("createdAt", "asc"));
+    onSnapshot(q, (snapshot) => {
+      snapshot.docChanges().forEach((change) => {
+        if (change.type === "added") {
+          const data = change.doc.data();
+          if (isInitialLoad) {
+            addCardToBoard(data);
+          } else {
+            enqueuePopup(data);
+          }
+        }
+      });
+      isInitialLoad = false;
+    });
+  </script>
+
+  <!-- QR 코드 생성 및 눈 내리는 효과 -->
+  <script>
+    const drawUrl = window.location.href.replace(/index\.html$/, "").replace(/\/$/, "") + "/draw.html";
+    new QRCode(document.getElementById("qrcode"), {
+      text: drawUrl,
+      width: 150,
+      height: 150,
+      colorDark: "#1b2838",
+      colorLight: "#ffffff"
+    });
+
+    // 눈 내리기 효과
+    const canvas = document.getElementById("snowCanvas");
+    const ctx = canvas.getContext("2d");
+    let w, h, flakes = [];
+
+    function resize() {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    for (let i = 0; i < 80; i++) {
+      flakes.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: Math.random() * 3 + 1.2,
+        d: Math.random() * 1 + 0.5
+      });
+    }
+
+    function drawSnow() {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+      ctx.beginPath();
+      for (const f of flakes) {
+        ctx.moveTo(f.x, f.y);
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      for (const f of flakes) {
+        f.y += f.d;
+        f.x += Math.sin(f.y * 0.01) * 0.5;
+        if (f.y > h) { f.y = -5; f.x = Math.random() * w; }
+      }
+      requestAnimationFrame(drawSnow);
+    }
+    drawSnow();
+  </script>
+</body>
+</html>
