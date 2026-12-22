@@ -1,0 +1,260 @@
+html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>내 얼굴 그리기</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #f4f6f9;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 40px;
+      color: #222;
+    }
+    h1 { font-size: 1.4rem; margin-bottom: 12px; }
+    .card {
+      width: 100%;
+      max-width: 380px;
+      background: #fff;
+      padding: 16px;
+      border-radius: 20px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+    }
+    canvas {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border: 2px solid #dfe4ea;
+      border-radius: 14px;
+      background: #fff;
+      touch-action: none;
+      display: block;
+    }
+    .tools {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 12px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .colors { display: flex; gap: 6px; }
+    .color-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+    .color-btn.active { border-color: #222; transform: scale(1.15); }
+    .tool-btn {
+      padding: 6px 10px;
+      border: 1px solid #ccc;
+      background: #fff;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .tool-btn.active { background: #222; color: #fff; border-color: #222; }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: #555;
+    }
+    .slider-row input { flex: 1; }
+    input[type="text"] {
+      width: 100%;
+      padding: 12px;
+      margin-top: 12px;
+      border: 1px solid #dfe4ea;
+      border-radius: 10px;
+      font-size: 0.95rem;
+    }
+    #submitBtn {
+      width: 100%;
+      padding: 14px;
+      margin-top: 14px;
+      background: #2c3e50;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #submitBtn:disabled { background: #95a5a6; }
+    #status {
+      text-align: center;
+      margin-top: 10px;
+      font-size: 0.9rem;
+      color: #27ae60;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <h1>내 얼굴을 그려주세요!</h1>
+
+  <div class="card">
+    <canvas id="drawCanvas" width="320" height="320"></canvas>
+
+    <div class="tools">
+      <div class="colors">
+        <button class="color-btn active" style="background:#222222" data-color="#222222"></button>
+        <button class="color-btn" style="background:#ff4757" data-color="#ff4757"></button>
+        <button class="color-btn" style="background:#ffa502" data-color="#ffa502"></button>
+        <button class="color-btn" style="background:#2ed573" data-color="#2ed573"></button>
+        <button class="color-btn" style="background:#1e90ff" data-color="#1e90ff"></button>
+        <button class="color-btn" style="background:#ffbe76" data-color="#ffbe76"></button>
+      </div>
+      <div>
+        <button class="tool-btn" id="eraserBtn">지우개</button>
+        <button class="tool-btn" id="clearBtn">전체 지우기</button>
+      </div>
+    </div>
+
+    <div class="slider-row">
+      <span>굵기</span>
+      <input type="range" id="sizeSlider" min="2" max="20" value="5" />
+    </div>
+
+    <input type="text" id="nameInput" placeholder="이름 (예: 민수)" maxlength="12" />
+    <input type="text" id="msgInput" placeholder="한마디 (예: 오늘 화이팅!)" maxlength="30" />
+
+    <button id="submitBtn">칠판으로 보내기</button>
+    <div id="status"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // ★ index.html과 똑같은 Firebase 설정값을 붙여넣으세요 ★
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const canvas = document.getElementById("drawCanvas");
+    const ctx = canvas.getContext("2d");
+    const sizeSlider = document.getElementById("sizeSlider");
+    const eraserBtn = document.getElementById("eraserBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const submitBtn = document.getElementById("submitBtn");
+    const status = document.getElementById("status");
+
+    // 흰 배경 채우기
+    function fillWhite() {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    fillWhite();
+
+    let drawing = false;
+    let penColor = "#222222";
+    let isEraser = false;
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: (clientX - rect.left) * (canvas.width / rect.width),
+        y: (clientY - rect.top) * (canvas.height / rect.height)
+      };
+    }
+
+    function startDraw(e) {
+      e.preventDefault();
+      drawing = true;
+      const pos = getPos(e);
+      ctx.beginPath();
+      ctx.moveTo(pos.x, pos.y);
+    }
+
+    function moveDraw(e) {
+      if (!drawing) return;
+      e.preventDefault();
+      const pos = getPos(e);
+      ctx.lineWidth = Number(sizeSlider.value);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = isEraser ? "#ffffff" : penColor;
+      ctx.lineTo(pos.x, pos.y);
+      ctx.stroke();
+    }
+
+    function endDraw() { drawing = false; }
+
+    canvas.addEventListener("mousedown", startDraw);
+    canvas.addEventListener("mousemove", moveDraw);
+    window.addEventListener("mouseup", endDraw);
+    canvas.addEventListener("touchstart", startDraw, { passive: false });
+    canvas.addEventListener("touchmove", moveDraw, { passive: false });
+    canvas.addEventListener("touchend", endDraw);
+
+    document.querySelectorAll(".color-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".color-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        penColor = btn.dataset.color;
+        isEraser = false;
+        eraserBtn.classList.remove("active");
+      });
+    });
+
+    eraserBtn.addEventListener("click", () => {
+      isEraser = !isEraser;
+      eraserBtn.classList.toggle("active", isEraser);
+    });
+
+    clearBtn.addEventListener("click", fillWhite);
+
+    submitBtn.addEventListener("click", async () => {
+      const name = document.getElementById("nameInput").value.trim();
+      const message = document.getElementById("msgInput").value.trim();
+
+      if (!name) {
+        alert("이름을 입력해 주세요!");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      status.textContent = "전송 중...";
+
+      try {
+        const image = canvas.toDataURL("image/png", 0.7);
+        await addDoc(collection(db, "faces"), {
+          name,
+          message,
+          image,
+          createdAt: serverTimestamp()
+        });
+        status.textContent = "전송 완료! 칠판을 확인해 보세요.";
+        document.getElementById("nameInput").value = "";
+        document.getElementById("msgInput").value = "";
+        fillWhite();
+      } catch (err) {
+        console.error(err);
+        status.textContent = "전송 실패: Firebase 설정을 확인해 주세요.";
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
