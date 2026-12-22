@@ -37,54 +37,50 @@
     .header p { font-size: 1rem; opacity: 0.85; margin-top: 4px; }
 
     /* 얼굴들이 모이는 보드 */
-    #board {
+   #board {
       position: fixed;
       inset: 0;
       z-index: 2;
-      padding: 110px 260px 40px 40px;
-      display: flex;
-      flex-wrap: wrap;
-      align-content: flex-start;
-      gap: 20px;
-      overflow-y: auto;
+      pointer-events: none;
     }
 
-    /* 개별 얼굴 카드 */
     .face-card {
-      width: 140px;
-      background: rgba(255, 255, 255, 0.95);
+      position: fixed;
+      width: 128px;
+      background: rgba(255, 255, 255, 0.92);
       color: #222;
-      border-radius: 16px;
-      padding: 10px;
+      border-radius: 999px;
+      padding: 10px 10px 12px;
       text-align: center;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
-      transition: transform 0.3s ease;
-      animation: popIn 0.5s ease-out;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+      pointer-events: auto;
+      will-change: transform;
+      animation: floatDrift var(--dur, 7s) ease-in-out var(--delay, 0s) infinite alternate;
     }
-    .face-card:hover { transform: scale(1.08) rotate(2deg); }
     .face-card img {
       width: 100%;
       aspect-ratio: 1 / 1;
       object-fit: contain;
+      border-radius: 50%;
       background: #fff;
-      border-radius: 10px;
-      border: 1px solid #eee;
+      mix-blend-mode: multiply;
     }
     .face-card .name {
-      font-weight: 700;
-      font-size: 0.95rem;
-      margin-top: 6px;
+      font-weight: 800;
+      font-size: 0.85rem;
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .face-card .msg {
-      font-size: 0.78rem;
-      color: #555;
-      margin-top: 2px;
-      word-break: keep-all;
+      display: none;
     }
 
-    @keyframes popIn {
-      0% { transform: scale(0.3); opacity: 0; }
-      100% { transform: scale(1); opacity: 1; }
+    @keyframes floatDrift {
+      0% { transform: translate(0px, 0px) rotate(-2deg); }
+      50% { transform: translate(var(--dx, 14px), var(--dy, -18px)) rotate(2deg); }
+      100% { transform: translate(calc(var(--dx, 14px) * -0.6), var(--dy, -18px) * 0.5) rotate(-1.5deg); }
     }
 
     /* 오른쪽 고정 QR 코드 영역 */
