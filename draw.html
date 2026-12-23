@@ -215,3 +215,26 @@
       submitBtn.textContent = "보내는 중...";
 
       try {
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        await addDoc(collection(db, "faces"), {
+          name,
+          message: msgInput.value.trim(),
+          image: imageDataUrl,
+          createdAt: serverTimestamp()
+        });
+        showToast("방명록에 성공적으로 보냈어요!");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        nameInput.value = "";
+        msgInput.value = "";
+      } catch (err) {
+        console.error(err);
+        showToast("전송에 실패했습니다. 설정을 확인해 주세요.", true);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "방명록으로 보내기";
+      }
+    });
+  </script>
+</body>
+</html>
