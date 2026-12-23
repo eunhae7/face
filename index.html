@@ -196,6 +196,69 @@
     #cancelDeleteBtn { background: #e2e8f0; color: #334155; }
     #confirmDeleteBtn { background: #ef4444; color: #fff; }
     #confirmDeleteBtn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    /* 새 그림 도착 시 중앙 팝업 오버레이 */
+    #popupOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    #popupOverlay.show {
+      display: flex;
+      animation: fadeIn 0.25s ease;
+    }
+    .popup-card {
+      background: #fff;
+      color: #222;
+      padding: 28px 32px;
+      border-radius: 28px;
+      text-align: center;
+      width: 380px;
+      max-width: 90vw;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+      animation: zoomBounce 0.45s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+    }
+    .popup-badge {
+      display: inline-block;
+      background: #ff6b6b;
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .popup-card img {
+      width: 260px;
+      height: 260px;
+      object-fit: contain;
+      border: none;
+      border-radius: 18px;
+      background: transparent;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.18));
+    }
+    .popup-card .popup-name {
+      font-size: 1.5rem;
+      font-weight: 800;
+      margin-top: 14px;
+    }
+    .popup-card .popup-msg {
+      font-size: 1.1rem;
+      color: #555;
+      margin-top: 6px;
+    }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes zoomBounce {
+      0% { transform: scale(0.4); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+  </style>
 </head>
 <body>
   <!-- 눈 내리는 배경 -->
