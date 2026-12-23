@@ -44,16 +44,15 @@
       position: fixed;
       inset: 0;
       z-index: 2;
-      padding: 110px 260px 40px 40px;
-      display: flex;
-      flex-wrap: wrap;
-      align-content: flex-start;
-      gap: 20px;
-      overflow-y: auto;
+      overflow: hidden;
+      pointer-events: none;
     }
 
     /* 개별 얼굴 카드 */
     .face-card {
+      position: absolute;
+      left: 0;
+      top: 0;
       width: 140px;
       background: transparent; /* 흰색 카드 배경 제거 */
       color: #fff; /* 어두운 밤하늘 배경에 맞게 글자색을 흰색으로 변경 */
@@ -61,11 +60,12 @@
       padding: 10px;
       text-align: center;
       box-shadow: none; /* 카드 그림자 제거 */
-      transition: transform 0.3s ease;
       animation: popIn 0.5s ease-out;
       text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+      will-change: transform;
+      pointer-events: auto;
     }
-    .face-card:hover { transform: scale(1.08) rotate(2deg); }
+    .face-card:hover { z-index: 15; }
     .face-card img {
       width: 100%;
       aspect-ratio: 1 / 1;
@@ -231,7 +231,7 @@
     import { getFirestore, collection, query, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     // ★ 여기에 본인의 Firebase 설정값을 붙여넣으세요 ★
-        const firebaseConfig = {
+    const firebaseConfig = {
   apiKey: "AIzaSyDHbhwNhJ5m2LYCl6fKe1bg_Da-WkBUcKw",
   authDomain: "face-12eb4.firebaseapp.com",
   projectId: "face-12eb4",
@@ -240,6 +240,7 @@
   appId: "1:423889175861:web:fd120922b9f412f4b3f87c",
   measurementId: "G-833CVZTDBW"
 };
+
 
     const board = document.getElementById("board");
     const popupOverlay = document.getElementById("popupOverlay");
@@ -252,6 +253,7 @@
     let isInitialLoad = true;
     const popupQueue = [];
     let isShowingPopup = false;
+    const floatingAvatars = [];
 
     /**
      * XSS 방지를 위한 HTML 이스케이프 함수
@@ -263,7 +265,7 @@
     }
 
     /**
-     * 보드에 얼굴 카드를 추가합니다.
+     * 보드에 얼굴 카드를 추가하고 자유 이동/회전 목록에 등록합니다.
      */
     function addCardToBoard(data) {
       const card = document.createElement("div");
@@ -273,8 +275,61 @@
         <div class="name">${escapeHtml(data.name)}</div>
         <div class="msg">${escapeHtml(data.message)}</div>
       `;
-      board.prepend(card);
+      board.appendChild(card);
+
+      const cardW = 140;
+      const cardH = 190;
+      const maxX = Math.max(0, window.innerWidth - cardW - 220); // 우측 QR 영역 피하기
+      const maxY = Math.max(0, window.innerHeight - cardH - 40);
+
+      floatingAvatars.push({
+        el: card,
+        x: Math.random() * maxX,
+        y: Math.random() * maxY + 40,
+        vx: (Math.random() * 1.4 + 0.5) * (Math.random() < 0.5 ? -1 : 1),
+        vy: (Math.random() * 1.4 + 0.5) * (Math.random() < 0.5 ? -1 : 1),
+        angle: Math.random() * 360,
+        vr: (Math.random() * 0.8 + 0.2) * (Math.random() < 0.5 ? -1 : 1),
+        w: cardW,
+        h: cardH
+      });
     }
+
+    /**
+     * 아바타들이 상하좌우로 튕기며 회전하는 애니메이션 루프
+     */
+    function animateAvatars() {
+      const winW = window.innerWidth;
+      const winH = window.innerHeight;
+
+      for (const a of floatingAvatars) {
+        a.x += a.vx;
+        a.y += a.vy;
+        a.angle = (a.angle + a.vr) % 360;
+
+        // 좌우 경계 반사
+        if (a.x <= 0) {
+          a.x = 0;
+          a.vx = Math.abs(a.vx);
+        } else if (a.x + a.w >= winW) {
+          a.x = Math.max(0, winW - a.w);
+          a.vx = -Math.abs(a.vx);
+        }
+
+        // 상하 경계 반사
+        if (a.y <= 0) {
+          a.y = 0;
+          a.vy = Math.abs(a.vy);
+        } else if (a.y + a.h >= winH) {
+          a.y = Math.max(0, winH - a.h);
+          a.vy = -Math.abs(a.vy);
+        }
+
+        a.el.style.transform = `translate3d(${a.x}px, ${a.y}px, 0) rotate(${a.angle}deg)`;
+      }
+      requestAnimationFrame(animateAvatars);
+    }
+    animateAvatars();
 
     /**
      * 새 얼굴 데이터를 팝업 큐에 넣고 순차적으로 표시합니다.
