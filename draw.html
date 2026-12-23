@@ -1,143 +1,84 @@
-html
 <!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>내 얼굴 그리기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: #f4f6f9;
-      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 20px 16px 40px;
-      color: #222;
-    }
-    h1 { font-size: 1.4rem; margin-bottom: 12px; }
-    .card {
-      width: 100%;
-      max-width: 380px;
-      background: #fff;
-      padding: 16px;
-      border-radius: 20px;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+    /* 투명 배경을 시각적으로 보여주기 위한 체커보드(바둑판) 패턴 */
+    .transparent-bg {
+      background-color: #f8fafc;
+      background-image:
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
     }
     canvas {
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      border: 2px solid #dfe4ea;
-      border-radius: 14px;
-      background: #fff;
-      touch-action: none;
-      display: block;
-    }
-    .tools {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-top: 12px;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .colors { display: flex; gap: 6px; }
-    .color-btn {
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      border: 2px solid transparent;
-      cursor: pointer;
-    }
-    .color-btn.active { border-color: #222; transform: scale(1.15); }
-    .tool-btn {
-      padding: 6px 10px;
-      border: 1px solid #ccc;
-      background: #fff;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      cursor: pointer;
-    }
-    .tool-btn.active { background: #222; color: #fff; border-color: #222; }
-    .slider-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 10px;
-      font-size: 0.85rem;
-      color: #555;
-    }
-    .slider-row input { flex: 1; }
-    input[type="text"] {
-      width: 100%;
-      padding: 12px;
-      margin-top: 12px;
-      border: 1px solid #dfe4ea;
-      border-radius: 10px;
-      font-size: 0.95rem;
-    }
-    #submitBtn {
-      width: 100%;
-      padding: 14px;
-      margin-top: 14px;
-      background: #2c3e50;
-      color: #fff;
-      border: none;
-      border-radius: 12px;
-      font-size: 1rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    #submitBtn:disabled { background: #95a5a6; }
-    #status {
-      text-align: center;
-      margin-top: 10px;
-      font-size: 0.9rem;
-      color: #27ae60;
-      font-weight: 600;
+      touch-action: none; /* 모바일에서 그릴 때 화면 스크롤 방지 */
+      cursor: crosshair;
     }
   </style>
 </head>
-<body>
-  <h1>내 얼굴을 그려주세요!</h1>
+<body class="min-h-screen bg-slate-900 text-white flex flex-col items-center justify-center p-4 font-sans">
 
-  <div class="card">
-    <canvas id="drawCanvas" width="320" height="320"></canvas>
+  <div class="w-full max-w-md bg-slate-800 rounded-3xl p-5 shadow-2xl border border-slate-700">
+    <h1 class="text-xl font-extrabold text-center mb-1">내 얼굴 그리기</h1>
+    <p class="text-xs text-slate-400 text-center mb-4">배경은 투명하게 저장돼요! 선을 진하게 그려보세요.</p>
 
-    <div class="tools">
-      <div class="colors">
-        <button class="color-btn active" style="background:#222222" data-color="#222222"></button>
-        <button class="color-btn" style="background:#ff4757" data-color="#ff4757"></button>
-        <button class="color-btn" style="background:#ffa502" data-color="#ffa502"></button>
-        <button class="color-btn" style="background:#2ed573" data-color="#2ed573"></button>
-        <button class="color-btn" style="background:#1e90ff" data-color="#1e90ff"></button>
-        <button class="color-btn" style="background:#ffbe76" data-color="#ffbe76"></button>
+    <!-- 캔버스 영역 (화면에만 체커보드가 보이고 실제 캔버스는 투명함) -->
+    <div class="relative w-full aspect-square rounded-2xl overflow-hidden transparent-bg border-2 border-slate-600 shadow-inner mb-4">
+      <canvas id="drawCanvas" class="w-full h-full block"></canvas>
+    </div>
+
+    <!-- 색상 및 굵기 도구 -->
+    <div class="flex items-center justify-between gap-2 mb-4">
+      <div class="flex items-center gap-2" id="colorPalette">
+        <button data-color="#ffffff" class="w-7 h-7 rounded-full bg-white border-2 border-blue-500 shadow" title="흰색"></button>
+        <button data-color="#111827" class="w-7 h-7 rounded-full bg-gray-900 border-2 border-transparent shadow" title="검정"></button>
+        <button data-color="#ef4444" class="w-7 h-7 rounded-full bg-red-500 border-2 border-transparent shadow" title="빨강"></button>
+        <button data-color="#f59e0b" class="w-7 h-7 rounded-full bg-amber-500 border-2 border-transparent shadow" title="노랑"></button>
+        <button data-color="#3b82f6" class="w-7 h-7 rounded-full bg-blue-500 border-2 border-transparent shadow" title="파랑"></button>
       </div>
-      <div>
-        <button class="tool-btn" id="eraserBtn">지우개</button>
-        <button class="tool-btn" id="clearBtn">전체 지우기</button>
+      <div class="flex items-center gap-1">
+        <button id="eraserBtn" class="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-slate-700 hover:bg-slate-600 transition">지우개</button>
+        <button id="clearBtn" class="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-rose-600/80 hover:bg-rose-600 transition">전체지우기</button>
       </div>
     </div>
 
-    <div class="slider-row">
-      <span>굵기</span>
-      <input type="range" id="sizeSlider" min="2" max="20" value="5" />
+    <div class="flex items-center gap-3 mb-4">
+      <span class="text-xs text-slate-300 whitespace-nowrap">굵기</span>
+      <input id="lineWidth" type="range" min="2" max="24" value="8" class="w-full accent-blue-500" />
     </div>
 
-    <input type="text" id="nameInput" placeholder="이름 (예: 민수)" maxlength="12" />
-    <input type="text" id="msgInput" placeholder="한마디 (예: 오늘 화이팅!)" maxlength="30" />
+    <!-- 이름 / 한마디 입력 -->
+    <div class="space-y-2.5 mb-4">
+      <input id="nameInput" type="text" maxlength="12" placeholder="이름 (필수)"
+        class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-600 text-sm focus:outline-none focus:border-blue-500" />
+      <input id="msgInput" type="text" maxlength="30" placeholder="한마디 (선택)"
+        class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-600 text-sm focus:outline-none focus:border-blue-500" />
+    </div>
 
-    <button id="submitBtn">칠판으로 보내기</button>
-    <div id="status"></div>
+    <!-- 전송 버튼 -->
+    <button id="submitBtn"
+      class="w-full py-3 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 font-bold text-sm shadow-lg transition active:scale-95">
+      방명록으로 보내기
+    </button>
+
+    <!-- 알림 메시지 박스 (alert 대신 사용) -->
+    <div id="toast" class="mt-3 text-center text-xs font-semibold hidden py-2 px-3 rounded-xl"></div>
   </div>
 
+  <!-- Firebase SDK (Module) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // ★ index.html과 똑같은 Firebase 설정값을 붙여넣으세요 ★
-  const firebaseConfig = {
+    // ★ index.html과 동일한 Firebase 설정값을 붙여넣으세요 ★
+     const firebaseConfig = {
   apiKey: "AIzaSyDHbhwNhJ5m2LYCl6fKe1bg_Da-WkBUcKw",
   authDomain: "face-12eb4.firebaseapp.com",
   projectId: "face-12eb4",
@@ -147,27 +88,39 @@ html
   measurementId: "G-833CVZTDBW"
 };
 
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
-
     const canvas = document.getElementById("drawCanvas");
     const ctx = canvas.getContext("2d");
-    const sizeSlider = document.getElementById("sizeSlider");
+    const colorButtons = document.querySelectorAll("#colorPalette button");
     const eraserBtn = document.getElementById("eraserBtn");
     const clearBtn = document.getElementById("clearBtn");
+    const lineWidthInput = document.getElementById("lineWidth");
+    const nameInput = document.getElementById("nameInput");
+    const msgInput = document.getElementById("msgInput");
     const submitBtn = document.getElementById("submitBtn");
-    const status = document.getElementById("status");
-
-    // 흰 배경 채우기
-    function fillWhite() {
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-    }
-    fillWhite();
+    const toast = document.getElementById("toast");
 
     let drawing = false;
-    let penColor = "#222222";
+    let currentColor = "#ffffff";
     let isEraser = false;
+
+    // 캔버스 실제 해상도 설정 (투명 배경 유지)
+    function initCanvas() {
+      canvas.width = 400;
+      canvas.height = 400;
+      // 배경을 흰색으로 칠하지 않아야 투명(PNG)으로 저장됩니다.
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+    }
+    initCanvas();
+
+    function showToast(message, isError = false) {
+      toast.textContent = message;
+      toast.className = `mt-3 text-center text-xs font-semibold py-2 px-3 rounded-xl ${
+        isError ? "bg-rose-500/20 text-rose-300" : "bg-emerald-500/20 text-emerald-300"
+      }`;
+      toast.classList.remove("hidden");
+    }
 
     function getPos(e) {
       const rect = canvas.getBoundingClientRect();
@@ -180,82 +133,85 @@ html
     }
 
     function startDraw(e) {
-      e.preventDefault();
       drawing = true;
       const pos = getPos(e);
       ctx.beginPath();
       ctx.moveTo(pos.x, pos.y);
+      e.preventDefault();
     }
 
     function moveDraw(e) {
       if (!drawing) return;
-      e.preventDefault();
       const pos = getPos(e);
-      ctx.lineWidth = Number(sizeSlider.value);
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = isEraser ? "#ffffff" : penColor;
+      ctx.lineWidth = lineWidthInput.value;
+
+      if (isEraser) {
+        // 지우개 모드: 그린 픽셀을 투명하게 지움
+        ctx.globalCompositeOperation = "destination-out";
+      } else {
+        // 일반 그리기 모드
+        ctx.globalCompositeOperation = "source-over";
+        ctx.strokeStyle = currentColor;
+      }
+
       ctx.lineTo(pos.x, pos.y);
       ctx.stroke();
+      e.preventDefault();
     }
 
-    function endDraw() { drawing = false; }
+    function endDraw() {
+      drawing = false;
+      ctx.closePath();
+    }
 
     canvas.addEventListener("mousedown", startDraw);
     canvas.addEventListener("mousemove", moveDraw);
     window.addEventListener("mouseup", endDraw);
+
     canvas.addEventListener("touchstart", startDraw, { passive: false });
     canvas.addEventListener("touchmove", moveDraw, { passive: false });
-    canvas.addEventListener("touchend", endDraw);
+    window.addEventListener("touchend", endDraw);
 
-    document.querySelectorAll(".color-btn").forEach(btn => {
+    // 색상 선택
+    colorButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".color-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        penColor = btn.dataset.color;
         isEraser = false;
-        eraserBtn.classList.remove("active");
+        currentColor = btn.dataset.color;
+        eraserBtn.classList.remove("ring-2", "ring-blue-400");
+        colorButtons.forEach(b => b.classList.replace("border-blue-500", "border-transparent"));
+        btn.classList.replace("border-transparent", "border-blue-500");
       });
     });
 
+    // 지우개 선택
     eraserBtn.addEventListener("click", () => {
-      isEraser = !isEraser;
-      eraserBtn.classList.toggle("active", isEraser);
+      isEraser = true;
+      eraserBtn.classList.add("ring-2", "ring-blue-400");
+      colorButtons.forEach(b => b.classList.replace("border-blue-500", "border-transparent"));
     });
 
-    clearBtn.addEventListener("click", fillWhite);
+    // 전체 지우기 (투명 상태로 초기화)
+    clearBtn.addEventListener("click", () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    });
 
+    // 전송 버튼 클릭
     submitBtn.addEventListener("click", async () => {
-      const name = document.getElementById("nameInput").value.trim();
-      const message = document.getElementById("msgInput").value.trim();
-
+      const name = nameInput.value.trim();
       if (!name) {
-        alert("이름을 입력해 주세요!");
+        showToast("이름을 입력해 주세요!", true);
         return;
       }
 
+      if (firebaseConfig.apiKey === "YOUR_API_KEY") {
+        showToast("Firebase 설정값을 먼저 입력해 주세요.", true);
+        return;
+      }
+
+      // ★ 핵심: 투명 배경을 유지한 PNG 데이터로 변환 ★
+      const imageDataUrl = canvas.toDataURL("image/png");
+
       submitBtn.disabled = true;
-      status.textContent = "전송 중...";
+      submitBtn.textContent = "보내는 중...";
 
       try {
-        const image = canvas.toDataURL("image/png", 0.7);
-        await addDoc(collection(db, "faces"), {
-          name,
-          message,
-          image,
-          createdAt: serverTimestamp()
-        });
-        status.textContent = "전송 완료! 칠판을 확인해 보세요.";
-        document.getElementById("nameInput").value = "";
-        document.getElementById("msgInput").value = "";
-        fillWhite();
-      } catch (err) {
-        console.error(err);
-        status.textContent = "전송 실패: Firebase 설정을 확인해 주세요.";
-      } finally {
-        submitBtn.disabled = false;
-      }
-    });
-  </script>
-</body>
-</html>
